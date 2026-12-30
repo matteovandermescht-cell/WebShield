@@ -86,7 +86,7 @@ class MainActivity : Activity() {
         content.addView(results, matchWrap())
         content.addView(space(22))
         content.addView(sectionTitle("WHAT IS CHECKED"))
-        content.addView(label("DNS destination • HTTPS/TLS • Security headers and CSP • Cookie flags • Redirects • Risk guidance", 13, muted))
+        content.addView(label("DNS • HTTPS/TLS • Security headers • Cookie flags • Login form method and transport • CSRF indicators • Redirects • Risk guidance", 13, muted))
         content.addView(space(12))
         content.addView(label("Low-impact baseline checks only. Not a penetration test or a guarantee of security.", 12, Color.GRAY))
         scroll.addView(content)
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
         }
         scanButton.isEnabled = false
         scanButton.text = "Scanning…"
-        status.text = "Checking DNS, HTTPS and response headers…"
+        status.text = "Checking DNS, HTTPS, headers and visible login form signals…"
         results.removeAllViews()
         executor.execute {
             val result = try { scan(raw) } catch (e: Exception) {
