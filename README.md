@@ -1,22 +1,24 @@
 # WebShield
 
-WebShield is a defensive website security checker for sites you own or are explicitly authorized to assess.
+WebShield is an Android website security checker for websites you own or are explicitly authorized to assess.
 
-## Current MVP
+## Android app
 
-- URL and public-host validation
-- DNS resolution overview
-- HTTPS/TLS certificate and expiry checks
-- HTTP security-header checks
-- Cookie security-attribute checks
-- Redirect and response metadata checks
-- JSON scan results with severity and remediation guidance
+The Android app performs low-impact baseline checks directly on the device. It does not need a separately hosted scan server.
 
-The scanner is deliberately non-destructive. It does **not** exploit vulnerabilities, brute-force logins, bypass access controls, perform denial-of-service tests, or attempt stealth/evasion. No scan should be run against a site without permission.
+Current checks:
+- Public DNS destination validation (private/local destinations are rejected)
+- HTTPS and TLS certificate expiry
+- HTTP security headers, including CSP frame protection
+- Cookie Secure, HttpOnly, and SameSite attributes
+- Redirect revalidation
+- Severity-based risk rating and remediation guidance
 
-## Backend (first milestone)
+The app is built as a debug APK by the **Android APK** GitHub Actions workflow. The APK is published as a workflow artifact when the build succeeds.
 
-The initial backend uses Python's standard library only.
+## Optional Python backend
+
+A standard-library Python scanner and local development API are also included:
 
 ```bash
 cd backend
@@ -24,20 +26,12 @@ python -m unittest discover -s tests -v
 python -m webshield
 ```
 
-The API listens on `127.0.0.1:8080` by default. Set `WEBSHIELD_HOST` and `WEBSHIELD_PORT` to change it.
+The API listens on `127.0.0.1:8080` by default. Set `WEBSHIELD_HOST` and `WEBSHIELD_PORT` to change it. POST `/api/scan` with `{"url":"https://example.com"}`.
 
-POST `/api/scan` with:
+This backend is for local development, not public production deployment. Before exposing it, add authentication, rate limiting, job isolation, outbound network controls, logging, and abuse monitoring.
 
-```json
-{"url":"https://example.com"}
-```
+## Safety and scope
 
-This first milestone is a local development backend, not a public production service. Before deploying it, add authentication, rate limiting, job isolation, outbound network controls, logging, and abuse monitoring.
+WebShield is deliberately non-destructive. It does not exploit vulnerabilities, brute-force logins, bypass access controls, perform denial-of-service tests, or attempt stealth/evasion. Only scan systems you own or have explicit permission to assess.
 
-## Roadmap
-
-1. Defensive scanner engine and automated tests
-2. Android client with dark/green UI and scan progress
-3. Authenticated scan API and deployment hardening
-4. PDF report export and expanded passive checks
-5. Optional AI explanations (never required for scanning)
+Automated baseline checks are not a guarantee of security and do not replace a professional security audit.
