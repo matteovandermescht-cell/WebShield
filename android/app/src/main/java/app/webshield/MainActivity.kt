@@ -195,7 +195,7 @@ class MainActivity : Activity() {
                 val days = (cert.notAfter.time - System.currentTimeMillis()) / 86400000
                 if (days < 0) add("CRITICAL", "TLS certificate expired", "The certificate is past its expiry date.")
                 else if (days < 21) add("HIGH", "TLS certificate expires soon", "The certificate expires in $days days.")
-                "TLS ${c.sslSession?.protocol ?: "HTTPS"} • Expires ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cert.notAfter)}"
+                "TLS ${c.cipherSuite} • Expires ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cert.notAfter)}"
             } else "TLS certificate details unavailable"
         } else "HTTP only • No TLS"
         c.disconnect()
