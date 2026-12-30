@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.View
+import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -13,16 +14,28 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val background = Color.rgb(10, 15, 13)
+    private val background = Color.rgb(9, 14, 12)
     private val panel = Color.rgb(20, 29, 25)
+    private val panelAlt = Color.rgb(27, 38, 33)
     private val green = Color.rgb(77, 220, 135)
+    private val muted = Color.rgb(160, 174, 166)
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var targetInput: EditText
     private lateinit var status: TextView
     private lateinit var scanButton: Button
+    private lateinit var results: LinearLayout
+
+    data class Finding(val severity: String, val title: String, val detail: String)
+    data class ScanResult(
+        val target: String, val httpCode: Int, val tls: String,
+        val risk: String, val findings: List<Finding>
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,29 +45,30 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 30, 22, 20)
-            setBackgroundColor(this@MainActivity.background)
+            setPadding(18, 22, 18, 18)
+            setBackgroundColor(background)
         }
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        content.addView(label("WEBSHIELD", 28, green))
-        content.addView(label("Website Security Scanner", 15, Color.LTGRAY))
-        content.addView(space(28))
-        content.addView(label("TARGET WEBSITE", 12, green))
+        content.addView(label("WEBSHIELD", 27, green))
+        content.addView(label("Website security overview", 14, muted))
+        content.addView(space(22))
+        content.addView(sectionTitle("SCAN TARGET"))
         targetInput = EditText(this).apply {
             hint = "https://example.com"
             setSingleLine(true)
+            textSize = 15f
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setBackgroundColor(panel)
-            setPadding(16, 14, 16, 14)
+            setPadding(15, 13, 15, 13)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
         content.addView(targetInput, matchWrap())
-        content.addView(space(20))
+        content.addView(space(12))
         scanButton = Button(this).apply {
-            text = "SCAN WEBSITE"
+            text = "Scan website"
             setTextColor(Color.BLACK)
             setBackgroundColor(green)
             isAllCaps = false
@@ -62,16 +76,19 @@ class MainActivity : Activity() {
             setOnClickListener { startScan() }
         }
         content.addView(scanButton, matchWrap())
-        content.addView(space(18))
-        status = label("Ready. Only scan websites you own or have permission to test.", 14, Color.LTGRAY)
-        status.setPadding(16, 18, 16, 18)
+        content.addView(space(12))
+        status = label("Ready. Scan only websites you own or are authorized to assess.", 13, muted)
+        status.setPadding(13, 14, 13, 14)
         status.setBackgroundColor(panel)
         content.addView(status, matchWrap())
-        content.addView(space(24))
-        content.addView(label("CHECKS", 12, green))
-        content.addView(label("• Public DNS destination validation\n• HTTPS and TLS certificate\n• HTTP security headers and CSP\n• Cookie security attributes\n• Redirect validation\n• Risk rating and remediation guidance", 14, Color.LTGRAY))
-        content.addView(space(16))
-        content.addView(label("Low-impact baseline checks only. This is not a penetration test or a guarantee of security.", 12, Color.GRAY))
+        content.addView(space(18))
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results, matchWrap())
+        content.addView(space(22))
+        content.addView(sectionTitle("WHAT IS CHECKED"))
+        content.addView(label("DNS destination • HTTPS/TLS • Security headers and CSP • Cookie flags • Redirects • Risk guidance", 13, muted))
+        content.addView(space(12))
+        content.addView(label("Low-impact baseline checks only. Not a penetration test or a guarantee of security.", 12, Color.GRAY))
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -84,19 +101,27 @@ class MainActivity : Activity() {
             return
         }
         scanButton.isEnabled = false
-        status.text = "Scanning…"
+        scanButton.text = "Scanning…"
+        status.text = "Checking DNS, HTTPS and response headers…"
+        results.removeAllViews()
         executor.execute {
             val result = try { scan(raw) } catch (e: Exception) {
-                "Scan failed: ${e.message ?: e.javaClass.simpleName}"
+                null to (e.message ?: e.javaClass.simpleName)
             }
             runOnUiThread {
-                status.text = result
                 scanButton.isEnabled = true
+                scanButton.text = "Scan website"
+                if (result.first == null) {
+                    status.text = "Scan could not be completed: ${result.second}"
+                } else {
+                    status.text = "Scan finished • ${SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())}"
+                    renderResult(result.first!!)
+                }
             }
         }
     }
 
-    private fun scan(raw: String): String {
+    private fun scan(raw: String): Pair<ScanResult?, String> {
         var current = if (raw.contains("://")) raw else "https://$raw"
         var connection: HttpURLConnection? = null
         var responseCode = 0
@@ -116,7 +141,7 @@ class MainActivity : Activity() {
                 readTimeout = 8000
                 instanceFollowRedirects = false
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "WebShield/0.1 Android")
+                setRequestProperty("User-Agent", "WebShield/0.2 Android")
                 setRequestProperty("Range", "bytes=0-1023")
             }
             connection = opened
@@ -136,52 +161,115 @@ class MainActivity : Activity() {
         val headers = mutableMapOf<String, List<String>>().apply {
             c.headerFields.forEach { (key, value) -> if (key != null) put(key.lowercase(), value) }
         }
-        val findings = mutableListOf<String>()
-        fun missing(name: String, severity: String, fix: String) {
-            if (headers[name] == null) findings.add("$severity • Missing $name — $fix")
+        val findings = mutableListOf<Finding>()
+        fun add(severity: String, title: String, detail: String) {
+            findings.add(Finding(severity, title, detail))
         }
-        missing("strict-transport-security", "HIGH", "Enable HSTS on HTTPS.")
-        missing("content-security-policy", "MEDIUM", "Configure a suitable Content-Security-Policy.")
+        fun missing(name: String, severity: String, detail: String) {
+            if (headers[name] == null) add(severity, "Missing ${name}", detail)
+        }
+        missing("strict-transport-security", "HIGH", "Enable HSTS on HTTPS to help browsers enforce secure connections.")
+        missing("content-security-policy", "MEDIUM", "Configure a Content-Security-Policy appropriate for the site.")
         missing("x-content-type-options", "LOW", "Set X-Content-Type-Options: nosniff.")
         missing("referrer-policy", "LOW", "Set a restrictive Referrer-Policy.")
         missing("permissions-policy", "LOW", "Restrict browser features with Permissions-Policy.")
         val csp = headers["content-security-policy"]?.joinToString(" ") ?: ""
         if (!csp.contains("frame-ancestors", true) && headers["x-frame-options"] == null) {
-            findings.add("MEDIUM • No anti-framing policy — configure CSP frame-ancestors or X-Frame-Options.")
+            add("MEDIUM", "No anti-framing policy", "Configure CSP frame-ancestors or X-Frame-Options to reduce clickjacking risk.")
         }
-        val cookies = headers["set-cookie"].orEmpty()
-        cookies.forEach { cookie ->
+        headers["set-cookie"].orEmpty().forEach { cookie ->
             val lower = cookie.lowercase()
-            val name = cookie.substringBefore("=")
+            val name = cookie.substringBefore("=").take(60)
             val issues = mutableListOf<String>()
             if (URL(current).protocol == "https" && !lower.contains("secure")) issues.add("Secure")
             if (!lower.contains("httponly")) issues.add("HttpOnly")
             if (!lower.contains("samesite")) issues.add("SameSite")
-            if (issues.isNotEmpty()) findings.add("MEDIUM • Cookie $name missing ${issues.joinToString("/")}.")
+            if (issues.isNotEmpty()) add("MEDIUM", "Cookie $name needs review", "Missing attributes: ${issues.joinToString(", ")}.")
         }
-        if (URL(current).protocol != "https") findings.add("HIGH • HTTP used — enable HTTPS and redirect HTTP to HTTPS.")
+        if (URL(current).protocol != "https") add("HIGH", "HTTPS is not used", "Enable HTTPS and redirect HTTP requests to HTTPS.")
         val server = c.getHeaderField("Server")
-        if (!server.isNullOrBlank()) findings.add("INFO • Server banner disclosed: ${server.take(100)}")
+        if (!server.isNullOrBlank()) add("INFO", "Server header disclosed", "The response identifies the server as ${server.take(100)}.")
         val tlsText = if (c is HttpsURLConnection) {
             val cert = c.serverCertificates.firstOrNull() as? java.security.cert.X509Certificate
             if (cert != null) {
                 val days = (cert.notAfter.time - System.currentTimeMillis()) / 86400000
-                if (days < 0) findings.add("CRITICAL • TLS certificate is expired.")
-                else if (days < 21) findings.add("HIGH • TLS certificate expires in $days days.")
-                "TLS cipher: ${c.cipherSuite} • Certificate valid until ${cert.notAfter}"
-            } else "TLS: certificate details unavailable"
-        } else "TLS: not used"
+                if (days < 0) add("CRITICAL", "TLS certificate expired", "The certificate is past its expiry date.")
+                else if (days < 21) add("HIGH", "TLS certificate expires soon", "The certificate expires in $days days.")
+                "TLS ${c.sslSession?.protocol ?: "HTTPS"} • Expires ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(cert.notAfter)}"
+            } else "TLS certificate details unavailable"
+        } else "HTTP only • No TLS"
         c.disconnect()
         val risk = when {
-            findings.any { it.startsWith("CRITICAL") } -> "CRITICAL"
-            findings.any { it.startsWith("HIGH") } -> "HIGH"
-            findings.any { it.startsWith("MEDIUM") } -> "MODERATE"
+            findings.any { it.severity == "CRITICAL" } -> "CRITICAL"
+            findings.any { it.severity == "HIGH" } -> "HIGH"
+            findings.any { it.severity == "MEDIUM" } -> "MODERATE"
             findings.isNotEmpty() -> "LOW"
             else -> "GOOD"
         }
-        return "SCAN COMPLETE\nTarget: $current\nHTTP: $responseCode\n$tlsText\nRisk: $risk\nFindings: ${findings.size}\n\n" +
-            (if (findings.isEmpty()) "No baseline issues detected." else findings.joinToString("\n\n")) +
-            "\n\nOnly baseline checks. Not a full security audit."
+        return ScanResult(current, responseCode, tlsText, risk, findings) to ""
+    }
+
+    private fun renderResult(result: ScanResult) {
+        results.removeAllViews()
+        val riskColor = when (result.risk) {
+            "CRITICAL", "HIGH" -> Color.rgb(255, 112, 105)
+            "MODERATE" -> Color.rgb(255, 190, 90)
+            "LOW" -> Color.rgb(120, 190, 255)
+            else -> green
+        }
+        val summary = card()
+        summary.addView(label("SECURITY RATING", 11, muted))
+        val riskRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        riskRow.addView(label(result.risk, 25, riskColor), LinearLayout.LayoutParams(0, -2, 1f))
+        riskRow.addView(label("${result.findings.size} findings", 13, muted))
+        summary.addView(riskRow)
+        summary.addView(space(10))
+        summary.addView(label(result.target, 13, Color.WHITE))
+        summary.addView(label("HTTP ${result.httpCode}  •  ${result.tls}", 12, muted))
+        if (result.httpCode == 401 || result.httpCode == 403) {
+            summary.addView(space(8))
+            summary.addView(label("The server restricted this request. The status code alone does not mean the site is vulnerable; available response headers were still checked.", 12, muted))
+        }
+        results.addView(summary, matchWrap())
+        results.addView(space(12))
+        results.addView(sectionTitle("FINDINGS"))
+        if (result.findings.isEmpty()) {
+            val good = card()
+            good.addView(label("No baseline issues detected", 15, green))
+            good.addView(label("This does not guarantee that the website is secure.", 12, muted))
+            results.addView(good, matchWrap())
+        } else {
+            result.findings.forEach { finding ->
+                val item = card()
+                val color = when (finding.severity) {
+                    "CRITICAL", "HIGH" -> Color.rgb(255, 112, 105)
+                    "MEDIUM" -> Color.rgb(255, 190, 90)
+                    "LOW" -> Color.rgb(120, 190, 255)
+                    else -> muted
+                }
+                item.addView(label(finding.severity, 10, color))
+                item.addView(label(finding.title, 15, Color.WHITE))
+                item.addView(space(4))
+                item.addView(label(finding.detail, 12, muted))
+                results.addView(item, matchWrap())
+                results.addView(space(8))
+            }
+        }
+        results.addView(space(8))
+        results.addView(label("Baseline checks only • Not a full security audit.", 11, Color.GRAY))
+    }
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(15, 14, 15, 14)
+        setBackgroundColor(panel)
+    }
+
+    private fun sectionTitle(text: String) = label(text, 11, green).apply {
+        setPadding(0, 0, 0, 8)
     }
 
     private fun InetAddress.isGlobalAddress(): Boolean =
