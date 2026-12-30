@@ -192,22 +192,22 @@ class MainActivity : Activity() {
             stream?.bufferedReader()?.use { it.readText().take(16384) } ?: ""
         } catch (_: Exception) { "" }
         val formPattern = Regex("(?is)<form\\b([^>]*)>(.*?)</form\\s*>")
-        val passwordPattern = Regex("(?is)<input\\b(?=[^>]*\\btype\\s*=\\s*['"]?password)[^>]*>")
-        val hiddenPattern = Regex("(?is)<input\\b(?=[^>]*\\btype\\s*=\\s*['"]?hidden)[^>]*>")
+        val passwordPattern = Regex("""(?is)<input\\b(?=[^>]*\\btype\\s*=\\s*['"]?password)[^>]*>""")
+        val hiddenPattern = Regex("""(?is)<input\\b(?=[^>]*\\btype\\s*=\\s*['"]?hidden)[^>]*>""")
         formPattern.findAll(htmlSample).forEachIndexed { index, match ->
             val attrs = match.groupValues[1]
             val body = match.groupValues[2]
             if (passwordPattern.containsMatchIn(body)) {
-                val method = Regex("(?i)\\bmethod\\s*=\\s*['"]?([^\\s'"]+)").find(attrs)?.groupValues?.get(1)?.uppercase() ?: "GET"
-                val action = Regex("(?i)\\baction\\s*=\\s*['"]([^'"]+)['"]").find(attrs)?.groupValues?.get(1)
-                if (method == "GET") add("HIGH", "Password form uses GET", "Login form \${index + 1} appears to submit credentials using GET. Use POST over HTTPS.")
-                if (action?.startsWith("http://", true) == true) add("HIGH", "Login form submits over HTTP", "Login form \${index + 1} appears to send data to an unencrypted URL.")
+                val method = Regex("""(?i)\\bmethod\\s*=\\s*['"]?([^\\s'"]+)""").find(attrs)?.groupValues?.get(1)?.uppercase() ?: "GET"
+                val action = Regex("""(?i)\\baction\\s*=\\s*['"]([^'"]+)['"]""").find(attrs)?.groupValues?.get(1)
+                if (method == "GET") add("HIGH", "Password form uses GET", "Login form " + (index + 1) + " appears to submit credentials using GET. Use POST over HTTPS.")
+                if (action?.startsWith("http://", true) == true) add("HIGH", "Login form submits over HTTP", "Login form " + (index + 1) + " appears to send data to an unencrypted URL.")
                 val hiddenNames = hiddenPattern.findAll(body).mapNotNull { field ->
-                    Regex("(?i)\\bname\\s*=\\s*['"]?([^\\s'"]+)").find(field.value)?.groupValues?.get(1)?.lowercase()
+                    Regex("""(?i)\\bname\\s*=\\s*['"]?([^\\s'"]+)""").find(field.value)?.groupValues?.get(1)?.lowercase()
                 }.toList()
                 val csrfHint = hiddenNames.any { name -> listOf("csrf", "xsrf", "authenticity", "requesttoken").any { it in name } }
-                if (!csrfHint) add("INFO", "CSRF token not visible in login form", "No commonly named hidden CSRF field was detected in login form \${index + 1}. This is only a heuristic; protection may be implemented elsewhere.")
-                if (action.isNullOrBlank()) add("INFO", "Login form has no explicit action", "Review the server-side handling and CSRF protections for login form \${index + 1}.")
+                if (!csrfHint) add("INFO", "CSRF token not visible in login form", "No commonly named hidden CSRF field was detected in login form " + (index + 1) + ". This is only a heuristic; protection may be implemented elsewhere.")
+                if (action.isNullOrBlank()) add("INFO", "Login form has no explicit action", "Review the server-side handling and CSRF protections for login form " + (index + 1) + ".")
             }
         }
         val server = c.getHeaderField("Server")
