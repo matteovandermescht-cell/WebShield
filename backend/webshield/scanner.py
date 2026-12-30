@@ -26,7 +26,6 @@ SECURITY_HEADERS = {
     "x-content-type-options": ("low", "Set X-Content-Type-Options: nosniff."),
     "referrer-policy": ("low", "Set a restrictive Referrer-Policy."),
     "permissions-policy": ("low", "Define a Permissions-Policy for browser features."),
-    "frame-ancestors": ("medium", "Use CSP frame-ancestors or X-Frame-Options to reduce clickjacking risk."),
 }
 
 
@@ -143,11 +142,12 @@ def scan_website(raw_url: str) -> dict[str, Any]:
 
     lower_headers = {k.lower(): v for k, v in headers.items()}
     for name, (severity, fix) in SECURITY_HEADERS.items():
-        present = name in lower_headers
-        if name == "frame-ancestors":
-            present = present or "x-frame-options" in lower_headers
-        if not present:
+        if name not in lower_headers:
             add(name, severity, f"Missing response header: {name}", fix)
+
+    csp = lower_headers.get("content-security-policy", "")
+    if "frame-ancestors" not in csp.lower() and "x-frame-options" not in lower_headers:
+        add("frame-protection", "medium", "No CSP frame-ancestors directive or X-Frame-Options header.", "Use CSP frame-ancestors or X-Frame-Options to reduce clickjacking risk.")
 
     cookies = headers.get_all("Set-Cookie", []) or []
     cookie_issues = []
