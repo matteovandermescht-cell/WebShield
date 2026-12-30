@@ -176,7 +176,7 @@ class MainActivity : Activity() {
             findings.isNotEmpty() -> "LOW"
             else -> "GOOD"
         }
-        return "SCAN COMPLETE\nTarget: $current\nHTTP: ${c.responseCode}\n$ tlsText\nRisk: $risk\nFindings: ${findings.size}\n\n" +
+        return "SCAN COMPLETE\nTarget: $current\nHTTP: $responseCode\n$tlsText\nRisk: $risk\nFindings: ${findings.size}\n\n" +
             (if (findings.isEmpty()) "No baseline issues detected." else findings.joinToString("\n\n")) +
             "\n\nOnly baseline checks. Not a full security audit."
     }
