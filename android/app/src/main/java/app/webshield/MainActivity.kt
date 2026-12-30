@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private lateinit var scanButton: Button
     private lateinit var results: LinearLayout
 
-    data class Finding(val severity: String, val title: String, val detail: String)
+    data class Finding(val severity: String, val title: String, val detail: String, val explanation: String, val impact: String, val remediation: String, val evidence: String)
     data class ScanResult(
         val target: String, val httpCode: Int, val tls: String,
         val risk: String, val findings: List<Finding>
@@ -163,13 +163,14 @@ class MainActivity : Activity() {
         }
         val findings = mutableListOf<Finding>()
         fun add(severity: String, title: String, detail: String) {
-            findings.add(Finding(severity, title, detail))
+            val guide = findingGuide(title)
+            findings.add(Finding(severity, title, detail, guide[0], guide[1], guide[2], guide[3]))
         }
         fun missing(name: String, severity: String, detail: String) {
             if (headers[name] == null) add(severity, "Missing ${name}", detail)
         }
-        missing("strict-transport-security", "HIGH", "Enable HSTS on HTTPS to help browsers enforce secure connections.")
-        missing("content-security-policy", "MEDIUM", "Configure a Content-Security-Policy appropriate for the site.")
+        missing("strict-transport-security", "LOW", "Enable HSTS on HTTPS to help browsers enforce secure connections.")
+        missing("content-security-policy", "LOW", "Configure a Content-Security-Policy appropriate for the site.")
         missing("x-content-type-options", "LOW", "Set X-Content-Type-Options: nosniff.")
         missing("referrer-policy", "LOW", "Set a restrictive Referrer-Policy.")
         missing("permissions-policy", "LOW", "Restrict browser features with Permissions-Policy.")
@@ -241,6 +242,22 @@ class MainActivity : Activity() {
         return ScanResult(current, responseCode, tlsText, risk, findings) to ""
     }
 
+
+    private fun findingGuide(title: String): List<String> = when {
+        title.contains("strict-transport-security", true) -> listOf("HSTS tells browsers to use HTTPS on future visits. Its absence is a hardening gap, not proof of an exploitable vulnerability.", "A first visit may not receive HSTS protection, increasing exposure to downgrade risks on insecure networks.", "After confirming HTTPS works across the domain, configure Strict-Transport-Security with an appropriate max-age. Add includeSubDomains only when all subdomains are ready.", "Header absence directly observed in the HTTP response.")
+        title.contains("content-security-policy", true) -> listOf("CSP restricts where scripts and other resources may load from. A missing policy does not prove an XSS vulnerability.", "A suitable policy can reduce the impact of some injection bugs.", "Create and test a site-specific Content-Security-Policy. Consider report-only mode first; do not copy a policy blindly.", "Header absence directly observed in the response.")
+        title.contains("anti-framing", true) -> listOf("No CSP frame-ancestors directive or X-Frame-Options header was observed. This does not prove an exploitable clickjacking issue.", "Another site may be able to embed pages and attempt to trick visitors into interacting with them.", "Set a suitable CSP frame-ancestors directive or an appropriate X-Frame-Options policy.", "Both common anti-framing controls were absent.")
+        title.contains("Cookie", true) -> listOf("The response cookie is missing recommended browser attributes. Risk depends on what the cookie contains and how the application uses it.", "Secure protects cookies from HTTP transport; HttpOnly limits script access; SameSite controls cross-site sending.", "Set Secure on HTTPS cookies, HttpOnly on session identifiers not needed by scripts, and an appropriate SameSite value after testing.", "Attributes inspected in the Set-Cookie response header.")
+        title.contains("Password form uses GET", true) -> listOf("The visible password form appears to submit with GET. URL parameters may be stored in browser history and logs.", "Credentials in URLs may be exposed beyond the intended form submission.", "Change the form to POST and require HTTPS. Confirm the server accepts credentials only through the secure endpoint.", "Directly observed in sampled HTML.")
+        title.contains("submits over HTTP", true) -> listOf("The password form action explicitly points to an unencrypted HTTP URL.", "Credentials sent over HTTP can be observed or modified in transit.", "Change the form action to HTTPS and enforce HTTPS on the login endpoint.", "Directly observed in sampled HTML.")
+        title.contains("CSRF token not visible", true) -> listOf("No commonly named hidden CSRF field was detected. A token may be supplied another way, so this is not proof of missing CSRF protection.", "Without server-side CSRF defenses, another site may cause a logged-in browser to send unwanted requests.", "Verify server-side CSRF validation for state-changing requests and use framework protections.", "Heuristic HTML inspection only; server-side validation was not tested.")
+        title.contains("Server header", true) -> listOf("The response identifies server software or an intermediary. This is informational, not a vulnerability by itself.", "Detailed version strings can help outsiders profile the technology stack.", "Minimize unnecessary server banners and keep exposed components patched.", "Observed in the Server response header.")
+        title.contains("TLS certificate expired", true) -> listOf("The presented TLS certificate is past its expiry date.", "Browsers may reject the connection or show a security warning.", "Renew and deploy a valid certificate, then verify the full chain and automatic renewal.", "Expiry date read from the TLS peer certificate.")
+        title.contains("TLS certificate expires soon", true) -> listOf("The presented certificate is approaching its expiry date.", "If it expires, visitors may see browser warnings and HTTPS connections may fail.", "Renew the certificate and verify automatic renewal monitoring.", "Expiry date read from the TLS peer certificate.")
+        title.contains("HTTPS is not used", true) -> listOf("The final scanned URL uses HTTP rather than HTTPS.", "Traffic can be observed or modified in transit.", "Enable HTTPS with a valid certificate and redirect HTTP requests to HTTPS.", "Observed from the final URL scheme.")
+        else -> listOf("WebShield observed a configuration signal that may deserve review. This result alone does not confirm an exploitable vulnerability.", "The practical impact depends on the website architecture and affected feature.", "Review the recommendation and verify the setting in the server or application configuration.", "Based on the response or sampled page content available to this scan.")
+    }
+
     private fun renderResult(result: ScanResult) {
         results.removeAllViews()
         val riskColor = when (result.risk) {
@@ -286,6 +303,17 @@ class MainActivity : Activity() {
                 item.addView(label(finding.title, 15, Color.WHITE))
                 item.addView(space(4))
                 item.addView(label(finding.detail, 12, muted))
+                item.addView(space(10))
+                item.addView(label("WHAT IS THIS?", 10, green))
+                item.addView(label(finding.explanation, 12, Color.WHITE))
+                item.addView(space(6))
+                item.addView(label("POSSIBLE IMPACT", 10, green))
+                item.addView(label(finding.impact, 12, muted))
+                item.addView(space(6))
+                item.addView(label("HOW TO FIX", 10, green))
+                item.addView(label(finding.remediation, 12, Color.WHITE))
+                item.addView(space(6))
+                item.addView(label("EVIDENCE: " + finding.evidence, 10, muted))
                 results.addView(item, matchWrap())
                 results.addView(space(8))
             }
