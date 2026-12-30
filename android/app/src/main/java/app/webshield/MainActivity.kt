@@ -189,7 +189,16 @@ class MainActivity : Activity() {
         if (URL(current).protocol != "https") add("HIGH", "HTTPS is not used", "Enable HTTPS and redirect HTTP requests to HTTPS.")
         val htmlSample = try {
             val stream = if (responseCode >= 400) c.errorStream else c.inputStream
-            stream?.bufferedReader()?.use { it.readText().take(16384) } ?: ""
+            stream?.bufferedReader()?.use { reader ->
+                val chars = CharArray(2048)
+                val sample = StringBuilder()
+                while (sample.length < 16384) {
+                    val count = reader.read(chars, 0, minOf(chars.size, 16384 - sample.length))
+                    if (count <= 0) break
+                    sample.append(chars, 0, count)
+                }
+                sample.toString()
+            } ?: ""
         } catch (_: Exception) { "" }
         val formPattern = Regex("(?is)<form\\b([^>]*)>(.*?)</form\\s*>")
         val passwordPattern = Regex("""(?is)<input\b(?=[^>]*\btype\s*=\s*['"]?password)[^>]*>""")
