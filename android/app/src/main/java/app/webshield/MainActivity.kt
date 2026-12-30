@@ -111,7 +111,7 @@ class MainActivity : Activity() {
             val addresses = InetAddress.getAllByName(host)
             require(addresses.isNotEmpty() && addresses.all { it.isGlobalAddress() }) { "Target must resolve only to public IP addresses." }
 
-            connection = (url.openConnection() as HttpURLConnection).apply {
+            val opened = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 8000
                 instanceFollowRedirects = false
@@ -119,10 +119,11 @@ class MainActivity : Activity() {
                 setRequestProperty("User-Agent", "WebShield/0.1 Android")
                 setRequestProperty("Range", "bytes=0-1023")
             }
-            responseCode = connection.responseCode
+            connection = opened
+            responseCode = opened.responseCode
             if (responseCode in listOf(301, 302, 303, 307, 308)) {
-                val location = connection.getHeaderField("Location") ?: break
-                connection.disconnect()
+                val location = opened.getHeaderField("Location") ?: break
+                opened.disconnect()
                 redirects++
                 require(redirects <= 5) { "Too many redirects." }
                 current = URL(url, location).toString()
