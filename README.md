@@ -12,6 +12,8 @@ Current checks:
 - HTTP security headers, including CSP frame protection
 - Cookie Secure, HttpOnly, and SameSite attributes
 - Redirect revalidation
+- Passive login-form checks: password forms using GET, explicit HTTP form actions, and visible CSRF-token indicators
+- Session-cookie attribute checks
 - Severity-based risk rating and remediation guidance
 
 The app is built as a debug APK by the **Android APK** GitHub Actions workflow. The APK is published as a workflow artifact when the build succeeds.
@@ -32,6 +34,6 @@ This backend is for local development, not public production deployment. Before 
 
 ## Safety and scope
 
-WebShield is deliberately non-destructive. It does not exploit vulnerabilities, brute-force logins, bypass access controls, perform denial-of-service tests, or attempt stealth/evasion. Only scan systems you own or have explicit permission to assess.
+WebShield is deliberately non-destructive. It does not exploit vulnerabilities, brute-force logins, attempt authentication bypasses, manipulate session tokens, perform denial-of-service tests, or attempt stealth/evasion. Login-form and CSRF observations are heuristic indicators only; they cannot prove that server-side authentication or authorization logic is secure. Only scan systems you own or have explicit permission to assess.
 
 Automated baseline checks are not a guarantee of security and do not replace a professional security audit.
