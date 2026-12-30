@@ -99,6 +99,7 @@ class MainActivity : Activity() {
     private fun scan(raw: String): String {
         var current = if (raw.contains("://")) raw else "https://$raw"
         var connection: HttpURLConnection? = null
+        var responseCode = 0
         var redirects = 0
         while (true) {
             val url = URL(current)
@@ -118,8 +119,8 @@ class MainActivity : Activity() {
                 setRequestProperty("User-Agent", "WebShield/0.1 Android")
                 setRequestProperty("Range", "bytes=0-1023")
             }
-            val code = connection.responseCode
-            if (code in listOf(301, 302, 303, 307, 308)) {
+            responseCode = connection.responseCode
+            if (responseCode in listOf(301, 302, 303, 307, 308)) {
                 val location = connection.getHeaderField("Location") ?: break
                 connection.disconnect()
                 redirects++
@@ -164,7 +165,7 @@ class MainActivity : Activity() {
                 val days = (cert.notAfter.time - System.currentTimeMillis()) / 86400000
                 if (days < 0) findings.add("CRITICAL • TLS certificate is expired.")
                 else if (days < 21) findings.add("HIGH • TLS certificate expires in $days days.")
-                "TLS: ${c.sslSession?.protocol ?: "HTTPS"} • Certificate valid until ${cert.notAfter}"
+                "TLS cipher: ${c.cipherSuite} • Certificate valid until ${cert.notAfter}"
             } else "TLS: certificate details unavailable"
         } else "TLS: not used"
         c.disconnect()
