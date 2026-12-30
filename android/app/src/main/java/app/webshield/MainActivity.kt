@@ -133,7 +133,9 @@ class MainActivity : Activity() {
         }
 
         val c = connection ?: error("No HTTP response.")
-        val headers = mutableMapOf<String, List<String>>().apply {\n            c.headerFields.forEach { (key, value) -> if (key != null) put(key.lowercase(), value) }\n        }
+        val headers = mutableMapOf<String, List<String>>().apply {
+            c.headerFields.forEach { (key, value) -> if (key != null) put(key.lowercase(), value) }
+        }
         val findings = mutableListOf<String>()
         fun missing(name: String, severity: String, fix: String) {
             if (headers[name] == null) findings.add("$severity • Missing $name — $fix")
